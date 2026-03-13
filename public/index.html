@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Frontier Focus Group</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="control-panel">
+        <div class="eyebrow">Gemini-powered research lab</div>
+        <h1>Frontier Focus Group</h1>
+        <p class="intro">
+          Turn a target audience into a cast of plausible customers, then let them debate your
+          product concept in a synthetic focus group. Add public websites and images to give the
+          agents something concrete to react to.
+        </p>
+
+        <form id="setup-form" class="setup-form">
+          <div class="row">
+            <label>
+              <span>Gemini model</span>
+              <input
+                id="model"
+                name="model"
+                type="text"
+                value="gemini-3.1-pro-preview"
+                spellcheck="false"
+              />
+            </label>
+
+            <label>
+              <span>Tone</span>
+              <select id="tone" name="tone">
+                <option value="balanced">Balanced</option>
+                <option value="skeptical">Skeptical</option>
+                <option value="optimistic">Optimistic</option>
+                <option value="mixed-friction">Mixed friction</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>Target demographic</span>
+            <textarea
+              id="demographic"
+              name="demographic"
+              rows="3"
+              placeholder="Example: urban parents 30-45 with two kids, time-poor, household income $90k+, trying to reduce screen time"
+              required
+            ></textarea>
+          </label>
+
+          <label>
+            <span>Product or concept</span>
+            <textarea
+              id="product"
+              name="product"
+              rows="3"
+              placeholder="Example: a family planner app that turns chores and routines into collaborative missions"
+              required
+            ></textarea>
+          </label>
+
+          <label>
+            <span>Research objective</span>
+            <textarea
+              id="goal"
+              name="goal"
+              rows="3"
+              placeholder="What are you trying to learn? Pricing, positioning, feature desirability, objections, messaging..."
+              required
+            ></textarea>
+          </label>
+
+          <div class="row">
+            <label>
+              <span>Agents</span>
+              <input id="agentCount" name="agentCount" type="number" min="3" max="8" value="4" />
+            </label>
+
+            <label>
+              <span>Rounds</span>
+              <input id="rounds" name="rounds" type="number" min="2" max="5" value="3" />
+            </label>
+          </div>
+
+          <div class="row">
+            <label>
+              <span>Casting notes</span>
+              <input
+                id="castingNotes"
+                name="castingNotes"
+                type="text"
+                placeholder="Optional: include one price-sensitive skeptic"
+              />
+            </label>
+          </div>
+
+          <label>
+            <span>Website URLs</span>
+            <textarea
+              id="websiteUrls"
+              name="websiteUrls"
+              rows="3"
+              placeholder="One public URL per line. Example: https://www.apple.com/airpods-pro/"
+            ></textarea>
+          </label>
+
+          <label>
+            <span>Image URLs</span>
+            <textarea
+              id="imageUrls"
+              name="imageUrls"
+              rows="2"
+              placeholder="One public image URL per line. Gemini URL context can inspect these too."
+            ></textarea>
+          </label>
+
+          <label>
+            <span>Upload local images</span>
+            <input id="referenceImages" name="referenceImages" type="file" accept="image/*" multiple />
+          </label>
+
+          <p class="field-note">
+            Public URLs work through Gemini URL context. Local screenshots or mockups can be uploaded
+            directly. Private localhost pages still need to be described manually.
+          </p>
+
+          <button id="submit-button" type="submit">Run simulation</button>
+        </form>
+
+        <div id="status-card" class="status-card hidden">
+          <div class="status-label">Status</div>
+          <div id="status-text" class="status-text">Idle</div>
+        </div>
+      </aside>
+
+      <main class="main-panel">
+        <section class="hero-card">
+          <div class="hero-copy">
+            <div class="hero-kicker">Research output</div>
+            <h2 id="session-title">No session running yet</h2>
+            <p id="research-lens" class="research-lens">
+              Fill in the setup panel to generate personas, transcript, and a summary of findings.
+            </p>
+          </div>
+          <div id="health-pill" class="health-pill">Checking Gemini connection...</div>
+        </section>
+
+        <section class="content-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Personas</h3>
+              <span id="persona-count" class="panel-meta">0 participants</span>
+            </div>
+            <div id="personas" class="personas empty-state">
+              Persona cards will appear here once the session starts.
+            </div>
+          </div>
+
+          <div class="panel transcript-panel">
+            <div class="panel-header">
+              <h3>Transcript</h3>
+              <span id="transcript-count" class="panel-meta">0 turns</span>
+            </div>
+            <div id="transcript" class="transcript empty-state">
+              The simulated discussion will appear here once Gemini finishes the session.
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h3>Source material</h3>
+            <span class="panel-meta">URLs and images seen by the model</span>
+          </div>
+          <div id="materials" class="materials empty-state">
+            Public websites, image URLs, and local uploads will be listed here after the run.
+          </div>
+        </section>
+
+        <section class="panel insights-panel">
+          <div class="panel-header">
+            <h3>Findings</h3>
+            <span class="panel-meta">Research synthesis</span>
+          </div>
+          <div id="insights" class="insights empty-state">
+            Final themes, barriers, and product recommendations will appear here.
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="persona-template">
+      <article class="persona-card">
+        <div class="persona-topline">
+          <h4 class="persona-name"></h4>
+          <span class="persona-headline"></span>
+        </div>
+        <p class="persona-demographic"></p>
+        <p class="persona-personality"></p>
+        <div class="chip-row motivations"></div>
+        <div class="chip-row objections"></div>
+      </article>
+    </template>
+
+    <template id="turn-template">
+      <article class="turn-card">
+        <div class="turn-meta">
+          <span class="turn-speaker"></span>
+          <span class="turn-round"></span>
+          <span class="turn-sentiment"></span>
+        </div>
+        <p class="turn-message"></p>
+        <div class="chip-row signals"></div>
+      </article>
+    </template>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>
