@@ -3,11 +3,13 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const multer = require("multer");
+const { spawnSync } = require("child_process");
 
 const app = express();
 const port = process.env.PORT || 3000;
 const sessions = new Map();
 const defaultModel = process.env.GEMINI_MODEL || "gemini-3.1-pro-preview";
+const workspaceRoot = __dirname;
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -62,6 +64,10 @@ function createSession(input) {
 
   sessions.set(id, session);
   return session;
+}
+
+function ensureDir(dirPath) {
+  fs.mkdirSync(dirPath, { recursive: true });
 }
 
 function updateSession(sessionId, patch) {
@@ -233,6 +239,49 @@ function normalizeMaterialSources(raw) {
     title: item.title || "",
     status: item.urlRetrievalStatus || "URL_RETRIEVAL_STATUS_UNSPECIFIED"
   }));
+}
+
+function getSerializableSession(session) {
+  return {
+    id: session.id,
+    createdAt: session.createdAt,
+    status: session.status,
+    progressLabel: session.progressLabel,
+    input: session.input,
+    personas: session.personas,
+    transcript: session.transcript,
+    insights: session.insights,
+    error: session.error,
+    sessionTitle: session.sessionTitle,
+    researchLens: session.researchLens,
+    materialsUsed: session.materialsUsed || null
+  };
+}
+
+function generatePdfReport(session) {
+  const tmpDir = path.join(workspaceRoot, "tmp", "pdfs");
+  const outputDir = path.join(workspaceRoot, "output", "pdf");
+  const scriptPath = path.join(workspaceRoot, "scripts", "generate_report.py");
+  const jsonPath = path.join(tmpDir, `${session.id}.json`);
+  const pdfPath = path.join(outputDir, `${session.id}.pdf`);
+  const venvPython = path.join(workspaceRoot, ".venv", "bin", "python3");
+  const pythonExecutable = fs.existsSync(venvPython) ? venvPython : "python3";
+
+  ensureDir(tmpDir);
+  ensureDir(outputDir);
+  fs.writeFileSync(jsonPath, `${JSON.stringify(getSerializableSession(session), null, 2)}\n`);
+
+  const result = spawnSync(pythonExecutable, [scriptPath, jsonPath, pdfPath], {
+    cwd: workspaceRoot,
+    encoding: "utf8"
+  });
+
+  if (result.status !== 0) {
+    const message = (result.stderr || result.stdout || "Unknown PDF generation error").trim();
+    throw new Error(message);
+  }
+
+  return pdfPath;
 }
 
 function buildSimulationPrompt(input) {
@@ -459,7 +508,31 @@ app.get("/api/sessions/:sessionId", (req, res) => {
     return res.status(404).json({ error: "Session not found" });
   }
 
-  return res.json(session);
+  return res.json(getSerializableSession(session));
+});
+
+app.get("/api/sessions/:sessionId/report.pdf", (req, res) => {
+  const session = sessions.get(req.params.sessionId);
+
+  if (!session) {
+    return res.status(404).json({ error: "Session not found" });
+  }
+
+  if (session.status !== "completed") {
+    return res.status(409).json({ error: "Session report is only available after completion" });
+  }
+
+  try {
+    const pdfPath = generatePdfReport(session);
+    return res.sendFile(pdfPath, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${session.id}.pdf"`
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({ error: `Unable to generate PDF report: ${error.message}` });
+  }
 });
 
 app.get("/api/health", (_req, res) => {

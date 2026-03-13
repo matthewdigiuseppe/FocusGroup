@@ -9,6 +9,7 @@ const materialsEl = document.querySelector("#materials");
 const sessionTitleEl = document.querySelector("#session-title");
 const researchLensEl = document.querySelector("#research-lens");
 const healthPillEl = document.querySelector("#health-pill");
+const reportLinkEl = document.querySelector("#report-link");
 const personaCountEl = document.querySelector("#persona-count");
 const transcriptCountEl = document.querySelector("#transcript-count");
 const personaTemplate = document.querySelector("#persona-template");
@@ -34,6 +35,19 @@ async function checkHealth() {
 function setStatus(text, visible = true) {
   statusText.textContent = text;
   statusCard.classList.toggle("hidden", !visible);
+}
+
+function setReportLink(session) {
+  if (session?.status === "completed" && session?.id) {
+    reportLinkEl.href = `/api/sessions/${session.id}/report.pdf`;
+    reportLinkEl.classList.remove("disabled");
+    reportLinkEl.setAttribute("aria-disabled", "false");
+    return;
+  }
+
+  reportLinkEl.href = "#";
+  reportLinkEl.classList.add("disabled");
+  reportLinkEl.setAttribute("aria-disabled", "true");
 }
 
 function chip(label, className = "") {
@@ -219,6 +233,7 @@ function renderSession(session) {
   researchLensEl.textContent =
     session.researchLens || "Personas, discussion turns, and synthesis will render here.";
   setStatus(session.progressLabel || session.status);
+  setReportLink(session);
   renderPersonas(session.personas || []);
   renderTranscript(session.transcript || []);
   renderMaterials(session.materialsUsed || null);
@@ -262,6 +277,7 @@ form.addEventListener("submit", async (event) => {
 
   submitButton.disabled = true;
   setStatus("Starting simulation");
+  setReportLink(null);
   renderPersonas([]);
   renderTranscript([]);
   renderMaterials(null);
